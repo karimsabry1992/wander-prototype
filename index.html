@@ -1,0 +1,367 @@
+<title>Wander prototype</title>
+<meta name="claude:search" content="A hands-free walking audio guide prototype in a clean, minimal phone-app style. A dark map-like view turns with the walker, a white arrow shows the direction of travel and an orange pulsing dot marks the place being described, while a narrator tells short stories over soft mandolin music. Pick a demo walk through Rome and press Start, or use live GPS. Like an audio walking tour app.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday travel tool, same system as the Wander app screens
+   IDEA the walking screen of the real app, working
+   PICTURE the dark turning map with the white arrow and the orange pulse
+   COLOUR off-white #F5F5F2, near-black #0F1012, one orange #FF5A1F
+   TYPE Inter Tight + Inter
+   LAYOUT laptop: phone-style walk panel left, walk picker + heard list right; phone: one column */
+:root{color-scheme:light dark;--bg:light-dark(#F5F5F2,#0A0B0C);--ink:light-dark(#111214,#F4F4F1);--soft:light-dark(#5E5E59,#A3A39E);--card:light-dark(#FFFFFF,#17181B);--line:light-dark(#E4E4DF,#26272B);--or:#FF5A1F}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1040px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.mark{font:700 26px/1 'Inter Tight',sans-serif;letter-spacing:-.02em}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;background:var(--card);border-radius:999px;font-size:14px;font-weight:500}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--or)}
+.intro{margin:0 0 20px;color:var(--soft);max-width:60ch;font-size:15px}
+.grid{display:grid;gap:20px;align-items:start}
+@media(min-width:860px){.grid{grid-template-columns:minmax(0,430px) minmax(0,1fr)}}
+.phone{background:#0F1012;color:#F4F4F1;border-radius:32px;padding:18px 18px 20px;display:flex;flex-direction:column;gap:14px}
+.stats{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#A3A39E;font-variant-numeric:tabular-nums}
+.fig{position:relative;height:340px;background:#15161A;border-radius:22px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.now{background:#1A1B1E;border-radius:20px;padding:16px 16px 14px;min-height:170px}
+.now .dir{font-weight:600;color:var(--or);font-size:13px}
+.now h2{font:600 22px/1.15 'Inter Tight',sans-serif;letter-spacing:-.02em;margin:4px 0 6px}
+.now p{margin:0;font-size:15px;line-height:1.45;color:#C9C9C4}
+.ctrl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button,select{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:999px;cursor:pointer}
+.phone button{border:0;background:#1C1D20;color:#F4F4F1}
+.phone button.main{background:#F4F4F1;color:#0F1012;padding:0 22px}
+.phone button[aria-pressed=true]{background:#2C2D32}
+#sample{background:var(--or)!important;color:#fff!important}
+button:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.side{display:flex;flex-direction:column;gap:14px}
+.box{background:var(--card);border-radius:20px;padding:16px 18px}
+.box h3{margin:0 0 10px;font:600 16px 'Inter Tight',sans-serif}
+select{width:100%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.side button{border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.side button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.lbl{font-size:14px;color:var(--soft);margin-right:4px}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.spk{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:8px 12px;border-radius:12px;background:#232428;font-size:13px;font-weight:600;color:#A3A39E}
+.spk.on{background:rgba(255,90,31,.16);color:#FF7A45}
+.spk.err{cursor:pointer;background:rgba(255,90,31,.10);color:#FF7A45}
+.bars{display:inline-flex;align-items:flex-end;gap:3px;height:18px;width:22px}
+.bars i{display:block;width:4px;height:4px;border-radius:2px;background:currentColor}
+.on .bars i{animation:eq .9s ease-in-out infinite}
+.on .bars i:nth-child(2){animation-delay:-.3s}.on .bars i:nth-child(3){animation-delay:-.6s}.on .bars i:nth-child(4){animation-delay:-.15s}
+@keyframes eq{0%,100%{height:4px}50%{height:18px}}
+.mus{display:inline-flex;align-items:center;gap:6px}
+.mus .bars{height:12px;width:18px}.mus .bars i{width:3px}
+.mus.on{color:#F4F4F1}
+@keyframes eq2{0%,100%{height:3px}50%{height:12px}}
+.mus.on .bars i{animation-name:eq2;animation-duration:1.2s}
+@media(prefers-reduced-motion:reduce){.on .bars i{animation:none;height:12px}}
+.log ol{margin:0;padding-left:20px;font-size:15px;max-height:280px;overflow:auto}
+.log li{margin:4px 0}.log li b{color:var(--or);font-weight:600}
+</style>
+
+<audio id="vo" preload="auto" playsinline></audio>
+<div class="band">
+  <div class="top"><span class="mark">wander</span><span class="pill"><span class="dot"></span><span id="hudPlace">Ponte Sisto</span></span></div>
+  <p class="intro">A working test of the walking screen. Pick a demo walk and press Start: a pretend walker follows real Rome streets and the guide speaks as it passes things. Turn your sound on.</p>
+  <div class="grid">
+    <div class="phone">
+      <div class="stats"><span id="hudStat">0 m walked</span><span class="mus" id="mus"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="musTxt">Music off</span></span></div>
+      <div class="fig" id="fig"><svg id="radar" aria-label="Map turned to your direction: you are the white arrow, the orange dot is the place being described"></svg></div>
+      <div class="now idle" id="now"><div class="spk" id="spk" role="status" aria-live="polite"><span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="spkTxt">Narrator quiet</span></div><div class="dir" id="nowDir">Ready</div><h2 id="nowName">Press Start walk</h2><p id="nowText">Or tap Hear a sample for 30 seconds of narration over the music.</p></div>
+      <div class="ctrl">
+        <button class="main" id="go">Start walk</button>
+        <button id="sample">Hear a sample</button>
+        <button id="mute" aria-pressed="false">Mute voice</button>
+        <button id="music" aria-pressed="true">Music on</button>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box">
+        <h3>Choose a walk</h3>
+        <select id="walk" aria-label="Demo walk"><option value="main">Trastevere: Ponte Sisto to Santa Maria</option><option value="quiet">Trastevere, quiet side: Piscinula to Porta Portese</option><option value="centro">Centre: Spanish Steps to Via Veneto</option><option value="colosseo">Colosseum to the Forum</option></select>
+        <div class="row"><span class="lbl">Demo speed</span><span class="seg" role="group" aria-label="Walking speed" style="display:inline-flex;gap:6px"><button data-s="1" aria-pressed="true">1×</button><button data-s="2" aria-pressed="false">2×</button><button data-s="4" aria-pressed="false">4×</button></span></div>
+        <div class="row"><button id="test">Test sound</button><button id="live">Use my real location</button></div>
+        <p class="note" id="voiceSrc">Voice: recorded British narrator</p>
+        <p class="note" id="note">55 stops across Trastevere, the centre and the Colosseum. Real location only works when the page is opened on its own in your phone's browser.</p>
+      </div>
+      <div class="box log"><h3>Heard so far</h3><ol id="log"><li style="list-style:none;margin-left:-20px;color:var(--soft)">Nothing yet.</li></ol></div>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+const P=[
+{id:"sisto",name:"Ponte Sisto",w:"Ponte Sisto",lat:41.89250,lon:12.47130,r:40,pri:4,t:"Pope Sixtus the Fourth built this bridge in the 1470s, the first new bridge over the Tiber since ancient times. It stands on the foundations of a Roman one. Look for the round hole in the middle, nicknamed the eye: when water reached it, Romans knew a flood was coming."},
+{id:"fontanone",name:"Fontanone di Ponte Sisto",lat:41.89170,lon:12.47055,r:45,pri:4,t:"Built in 1613 for Pope Paul the Fifth, it originally stood on the other side of the river at the end of Via Giulia. When the Tiber embankments went up in the 1890s it was taken apart and rebuilt here."},
+{id:"trilussa",name:"Monument to Trilussa",lat:41.89160,lon:12.47020,r:35,pri:2,t:"Trilussa was Rome's best-loved poet in dialect. His pen name is an anagram of his surname, Salustri. He's shown leaning on a wall, as if reciting one of his satirical verses to the square."},
+{id:"piazza",name:"Piazza di Santa Maria in Trastevere",lat:41.88955,lon:12.47025,r:60,pri:3,t:"The heart of Trastevere, from the Latin trans Tiberim, across the Tiber. For centuries this was the neighbourhood of boatmen, craftsmen and dock workers, and it still throws its own festival every July: the Festa de' Noantri, the feast of us others."},
+{id:"fontana",name:"the piazza's fountain",lat:41.88958,lon:12.47035,r:40,pri:2,t:"There's been a fountain on this spot for centuries. Carlo Fontana gave it its current shape in 1692. On a warm night its steps are Trastevere's living room."},
+{id:"basilica",name:"Santa Maria in Trastevere",w:"Santa Maria in Trastevere",lat:41.88945,lon:12.46985,r:70,pri:6,big:1,pr:270,
+ pre:"Keep going. In a minute or two you'll reach Santa Maria in Trastevere, one of the oldest churches in Rome.",
+ t:"A church has stood here since the third or fourth century, among the first in Rome where Christians worshipped openly. The building you see dates from the 1140s. The columns inside were taken from ancient Roman ruins, and the gold mosaic on the façade shows Mary with ten women holding lamps. Step inside to see the apse mosaics, which glow in the evening."},
+{id:"callisto",name:"Palazzo San Callisto",lat:41.88915,lon:12.47010,r:40,pri:2,t:"Technically not Italy. This palace belongs to the Holy See and has extraterritorial status, like a small piece of the Vatican in the middle of Trastevere."},
+{id:"egidio",name:"Museo di Roma in Trastevere",lat:41.88995,lon:12.46885,r:40,pri:3,t:"A former Carmelite convent, now a small museum of everyday Roman life in past centuries: street scenes, taverns and the trades of the neighbourhood. The Community of Sant'Egidio, the peace charity, takes its name from the church on this square."},
+{id:"scala",name:"Santa Maria della Scala",lat:41.89055,lon:12.46840,r:40,pri:3,t:"A late 16th-century Carmelite church. Next door is one of Europe's oldest pharmacies, run by the friars from the 1600s and once supplying medicines to the papal court."},
+{id:"fornarina",name:"Casa della Fornarina",lat:41.89190,lon:12.46800,r:35,pri:3,t:"Tradition says this was home to Margherita Luti, the baker's daughter, la Fornarina, who is said to have been Raphael's lover and the model for some of his most famous portraits."},
+{id:"settimiana",name:"Porta Settimiana",w:"Porta Settimiana",lat:41.89245,lon:12.46755,r:55,pri:4,t:"A gate in the ancient Aurelian Walls, rebuilt by Pope Alexander the Sixth in 1498. Through it, Via della Lungara runs straight towards the Vatican."},
+{id:"viale",name:"Viale di Trastevere",line:[[41.8905,12.4745],[41.8800,12.4705]],r:25,pri:3,t:"This wide avenue was cut through the old neighbourhood in the 1880s, after Rome became Italy's capital, and it split Trastevere in two. It was first called Viale del Re, the King's Avenue. The side away from Santa Maria is the quieter half, with older streets and far fewer crowds."},
+{id:"piscinula",name:"Piazza in Piscinula",w:"San Benedetto in Piscinula",lat:41.88965,lon:12.47665,r:45,pri:4,t:"The name comes from a Roman bathing pool, a piscina, that once stood here. The little church of San Benedetto has the smallest Romanesque bell tower in Rome, and tradition says the young Saint Benedict lived here before founding his monasteries."},
+{id:"isola",name:"Ponte Cestio and Tiber Island",w:"Ponte Cestio",lat:41.88975,lon:12.47800,r:50,pri:4,t:"The bridge to the island began as a Roman bridge in the first century BC. The island itself has been a place of healing for over two thousand years, from a temple to the god of medicine to the Fatebenefratelli hospital still working there today."},
+{id:"anguillara",name:"Torre degli Anguillara",w:"Torre degli Anguillara",lat:41.88910,lon:12.47410,r:40,pri:3,t:"One of the last medieval tower houses in Trastevere, built for the powerful Anguillara family. Today it is the Casa di Dante, where actors and scholars have read the Divine Comedy aloud for over a century."},
+{id:"crisogono",name:"San Crisogono",w:"San Crisogono",lat:41.88880,lon:12.47330,r:40,pri:3,t:"One of Rome's oldest parishes. The 12th-century church stands on top of a much older one from the fifth century, and you can go down below the floor to walk through its excavated remains."},
+{id:"cecilia",name:"Santa Cecilia in Trastevere",w:"Santa Cecilia in Trastevere",lat:41.88760,lon:12.47610,r:60,pri:6,big:1,pr:220,
+ pre:"Up ahead is Santa Cecilia, the great church of this quiet side of Trastevere.",
+ t:"Built over the house where Saint Cecilia, patron saint of music, is said to have lived and been martyred. Under the altar is Stefano Maderno's marble statue of her, carved in 1600 to show her body exactly as it was found when her tomb was opened. Upstairs, in the nuns' choir, is Pietro Cavallini's Last Judgment, painted around 1290, years before Giotto's great frescoes."},
+{id:"orto",name:"Santa Maria dell'Orto",w:"Santa Maria dell'Orto",lat:41.88620,lon:12.47620,r:55,pri:3,t:"The church of the vegetable gardeners. Orto means kitchen garden, and the guilds of gardeners, fruit sellers and other trades of the river port paid for it in the 1500s. Look for the odd little obelisks along the top of the façade."},
+{id:"ripa",name:"San Michele a Ripa",w:"San Michele a Ripa",lat:41.88480,lon:12.47680,r:60,pri:4,t:"This enormous building stretches over 300 metres along the river. From the late 1600s it was the papal poorhouse: an orphanage, workshops, a home for the elderly and a reform prison for boys, all under one roof. In front of it was Porto di Ripa Grande, Rome's main river port, until the embankments were built."},
+{id:"portese",name:"Porta Portese",w:"Porta Portese",lat:41.88300,lon:12.47440,r:60,pri:5,t:"A city gate finished in 1644 to replace an older Roman one further out. Every Sunday morning the streets beyond it fill with Rome's biggest flea market, running since just after the Second World War. Go early, and keep an eye on your pockets."},
+{id:"cosimato",name:"Piazza di San Cosimato",w:"San Cosimato",lat:41.88620,lon:12.46970,r:55,pri:4,t:"A real neighbourhood square. The morning food market is where Trasteverini actually shop, and in the evening it's full of families and kids. Behind the gate is the old convent of San Cosimato, a thousand years old, now part of a hospital, with a medieval cloister you can sometimes peek into."},
+{id:"ripafr",name:"San Francesco a Ripa",w:"San Francesco a Ripa",lat:41.88560,lon:12.47180,r:50,pri:5,t:"Saint Francis of Assisi stayed in a hospice here in 1219, and his tiny cell, with the stone he used as a pillow, is still kept upstairs. Inside the church is one of Bernini's last great works, the Blessed Ludovica Albertoni, carved in the 1670s."},
+{id:"montorio",name:"San Pietro in Montorio",w:"San Pietro in Montorio",lat:41.88850,lon:12.46660,r:50,pri:5,t:"Up on the hill, in the courtyard, is Bramante's Tempietto from 1502: a small round temple that architects have copied ever since, built on the spot once believed to be where Saint Peter was crucified. The view over Rome from the terrace outside is one of the best in the city."},
+{id:"acquapaola",name:"Fontana dell'Acqua Paola",w:"Fontana dell'Acqua Paola",lat:41.88870,lon:12.46610,r:50,pri:5,t:"Romans call it il Fontanone, the big fountain. Built in 1612 for Pope Paul the Fifth, it marked the end of an aqueduct bringing water to Trastevere. It opens the film La Grande Bellezza."},
+{id:"sciarra",name:"Villa Sciarra",w:"Villa Sciarra",lat:41.88350,lon:12.46620,r:70,pri:3,t:"A small, quiet park full of statues, fountains and a wisteria pergola. Locals come here to escape the crowds, and almost no tourists find it."},
+{id:"steps",name:"The Spanish Steps",w:"Spanish Steps",lat:41.90598,lon:12.48277,r:70,pri:6,big:1,pr:200,
+ pre:"Coming up ahead: the Spanish Steps.",
+ t:"Built between 1723 and 1725, paid for by a French diplomat's will, to link the Spanish embassy down here with the French church of Trinità dei Monti up top. That's why a Spanish square leads to a French church. There are 135 steps. Since 2019 sitting on them can get you fined, so enjoy them standing."},
+{id:"barcaccia",name:"Fontana della Barcaccia",w:"Fontana della Barcaccia",lat:41.90582,lon:12.48226,r:40,pri:5,t:"The sinking boat. Pietro Bernini built it in the 1620s, probably with help from his young son Gian Lorenzo. The aqueduct here has very little pressure, so instead of a tall jet he sank the fountain below street level and made the water spill over a half-drowned boat. Legend says a real boat was left stranded here by the great flood of 1598."},
+{id:"keats",name:"Keats-Shelley House",w:"Keats-Shelley Memorial House",lat:41.90590,lon:12.48250,r:35,pri:4,t:"The pink house on the right of the steps is where the poet John Keats died of tuberculosis in February 1821, aged 25. His room overlooking the steps is still there, now a small museum to the English Romantic poets."},
+{id:"trinita",name:"Trinità dei Monti",w:"Trinità dei Monti",lat:41.90620,lon:12.48330,r:45,pri:3,t:"A French church, begun under King Louis the Twelfth in 1502, and still looked after by France. The obelisk in front is a Roman copy of an Egyptian one, put up here in 1789. Climb for one of the best sunset views over the domes."},
+{id:"condotti",name:"Via dei Condotti",w:"Via dei Condotti",lat:41.90550,lon:12.48100,r:35,pri:3,t:"Rome's luxury street takes its name from the conduits of the Aqua Virgo, the ancient aqueduct that still feeds the Trevi. At number 86 is the Antico Caffè Greco, open since 1760, where Goethe, Byron and Keats drank their coffee."},
+{id:"immacolata",name:"Column of the Immaculate Conception",w:"Column of the Immaculate Conception",lat:41.90435,lon:12.48335,r:40,pri:3,t:"Raised in 1857. Every 8 December the Pope comes here to pray, and Rome's firefighters climb a ladder to hang a wreath of flowers on Mary's arm, nearly 30 metres up."},
+{id:"propaganda",name:"Palazzo di Propaganda Fide",w:"Palazzo di Propaganda Fide",lat:41.90460,lon:12.48310,r:40,pri:4,t:"One building, two rivals. The calm façade facing the square is by Bernini. Walk round the side and the restless, curving front is by Borromini, his great competitor, who took over the building later. You can see both of them in a two-minute walk."},
+{id:"fratte",name:"Sant'Andrea delle Fratte",w:"Sant'Andrea delle Fratte",lat:41.90330,lon:12.48370,r:40,pri:5,t:"Inside are two of Bernini's angels, carved for Ponte Sant'Angelo by the Vatican. Pope Clement the Ninth thought they were too beautiful to leave out in the rain, so copies went on the bridge and the originals ended up here. The odd, wedding-cake bell tower outside is by Borromini."},
+{id:"casabernini",name:"Bernini's house",lat:41.90300,lon:12.48270,r:30,pri:5,t:"Bernini lived at number 11, Via della Mercede, for most of his life, with his wife Caterina and their eleven children. He worked here into his eighties and died here in November 1680. A small plaque marks the house. His first biographer, Filippo Baldinucci, wrote that as a boy Pope Paul the Fifth had hoped he would become the Michelangelo of his age."},
+{id:"tritone",name:"Fontana del Tritone",w:"Triton Fountain",lat:41.90380,lon:12.48855,r:50,pri:5,t:"Bernini's Triton, from 1643, blowing water through a conch shell. It was made for Pope Urban the Eighth, of the Barberini family, which is why the bees from their coat of arms are hidden on it. Urban adored Bernini. On his election he reportedly told him: it is your great luck to see me Pope, but far greater is ours that Bernini lives in our time."},
+{id:"api",name:"Fontana delle Api",w:"Fontana delle Api",lat:41.90420,lon:12.48830,r:30,pri:3,t:"The little fountain of the bees, also Bernini, from 1644, at the corner of Via Veneto. Three Barberini bees drink from the water. It was taken apart in the 1880s and rebuilt in 1915."},
+{id:"barberini",name:"Palazzo Barberini",w:"Palazzo Barberini",lat:41.90340,lon:12.49000,r:60,pri:5,t:"Built for Urban the Eighth's family by Maderno, Borromini and Bernini together. Today it's a national gallery, and it holds Raphael's La Fornarina, the baker's daughter from Trastevere, and Caravaggio's Judith beheading Holofernes."},
+{id:"cappuccini",name:"Capuchin Crypt",w:"Santa Maria della Concezione dei Cappuccini",lat:41.90450,lon:12.48850,r:45,pri:5,t:"Under this church are small chapels decorated with the bones of nearly 4,000 Capuchin friars, arranged into arches, flowers and chandeliers. A sign tells visitors: what you are now, we once were; what we are now, you will be."},
+{id:"veneto",name:"Via Veneto",w:"Via Veneto",lat:41.90680,lon:12.48880,r:50,pri:5,t:"The street of La Dolce Vita. In Fellini's 1960 film, the photographer chasing stars along here is called Paparazzo, and that's where the word paparazzi comes from. In the 1950s and 60s its cafés were full of film stars from the Cinecittà studios. The big palazzo up on the right is the United States Embassy."},
+{id:"trevi",name:"Trevi Fountain",w:"Trevi Fountain",lat:41.90090,lon:12.48330,r:60,pri:6,big:1,pr:200,
+ pre:"In a minute you'll hear it before you see it: the Trevi Fountain.",
+ t:"Finished in 1762 by Nicola Salvi and others, it's the end of the Aqua Virgo, an aqueduct built in 19 BC that still runs today. Throw a coin over your shoulder and tradition says you'll come back to Rome. The coins, over a million euros a year, are collected and given to charity."},
+{id:"medici",name:"Villa Medici",w:"Villa Medici",lat:41.90790,lon:12.48150,r:50,pri:3,t:"Home of the French Academy since 1803, where artists who win the Prix de Rome come to live and work. In 1633 Galileo was kept here while he waited for his trial before the Inquisition."},
+{id:"santandrea",name:"Sant'Andrea al Quirinale",w:"Sant'Andrea al Quirinale",lat:41.90090,lon:12.49050,r:45,pri:5,t:"A small oval church that Bernini considered his most perfect work. His son Domenico wrote that in old age Bernini would come and sit here quietly, just to enjoy it."},
+{id:"vittoria",name:"Santa Maria della Vittoria",w:"Santa Maria della Vittoria",lat:41.90480,lon:12.49460,r:45,pri:6,t:"Home of Bernini's Ecstasy of Saint Teresa, from the 1640s and 50s. Look to the sides of the chapel: carved members of the Cornaro family sit in theatre boxes, watching and discussing the scene, as if it were a play."},
+{id:"colosseo",name:"The Colosseum",w:"Colosseum",lat:41.89021,lon:12.49223,r:110,pri:7,big:1,pr:300,
+ pre:"Keep walking. In a few minutes the Colosseum will rise up in front of you.",
+ t:"The Flavian Amphitheatre, begun by Vespasian around the year 70 and opened by his son Titus in 80, with a hundred days of games. It held around fifty thousand people, shaded by canvas awnings worked by sailors from the imperial fleet. The nickname Colosseum probably comes from a giant bronze statue of Nero that stood beside it. The pockmarks all over the stone are where later Romans dug out the iron clamps, when the building was used as a quarry."},
+{id:"costantino",name:"Arch of Constantine",w:"Arch of Constantine",lat:41.88980,lon:12.49060,r:50,pri:5,t:"Built in 315 to celebrate Constantine's victory at the Milvian Bridge. Much of it is recycled: several of the finest reliefs were taken from monuments to earlier emperors, Trajan, Hadrian and Marcus Aurelius, and their faces recarved to look like Constantine."},
+{id:"venereroma",name:"Temple of Venus and Rome",w:"Temple of Venus and Roma",lat:41.89100,lon:12.48870,r:70,pri:4,t:"Once the largest temple in Rome, designed by the emperor Hadrian himself. The historian Cassius Dio tells us that the great architect Apollodorus criticised the design, and that Hadrian, who never forgave him, had him banished and later put to death."},
+{id:"tito",name:"Arch of Titus",w:"Arch of Titus",lat:41.89060,lon:12.48850,r:45,pri:5,t:"Raised soon after Titus died in 81. Inside the arch, a relief shows Roman soldiers carrying the treasures of the Temple of Jerusalem, including the great seven-branched menorah, after the city fell in the year 70."},
+{id:"foro",name:"The Roman Forum",w:"Roman Forum",lat:41.89250,lon:12.48530,r:90,pri:5,t:"For centuries this valley was the centre of the Roman world: law courts, temples, the Senate house and the speaker's platform where Mark Antony is said to have shown Cicero's severed head and hands. By the Middle Ages it was buried, and known simply as the cow field."},
+{id:"palatino",name:"Palatine Hill",w:"Palatine Hill",lat:41.88900,lon:12.48750,r:90,pri:4,t:"Where legend says Romulus founded Rome, and where the emperors later built their palaces. The hill gave its name to every palace since: Palatium became palazzo, palais and palace."},
+{id:"fori",name:"Via dei Fori Imperiali",w:"Via dei Fori Imperiali",lat:41.89300,lon:12.48800,r:40,pri:3,t:"This straight, grand avenue was cut by Mussolini in 1932 to link his balcony at Piazza Venezia with the Colosseum. A whole medieval neighbourhood was demolished to build it, right over the remains of the imperial forums on either side."},
+{id:"ludus",name:"Ludus Magnus",w:"Ludus Magnus",lat:41.88960,lon:12.49530,r:65,pri:4,t:"The main gladiator school. You can see the curve of its small training arena below street level. A tunnel once led from here straight into the Colosseum."},
+{id:"domus",name:"Domus Aurea",w:"Domus Aurea",lat:41.89150,lon:12.49530,r:70,pri:4,t:"Under this hill lies Nero's Golden House. After his fall it was filled in and built over. In the 1480s young artists, Raphael among them, were lowered into its buried rooms, which they called grottoes. The fantastical paintings they copied there gave us the word grotesque."},
+{id:"clemente",name:"San Clemente",w:"Basilica of San Clemente",lat:41.88940,lon:12.49760,r:45,pri:5,t:"Three layers of Rome in one building. A 12th-century church stands on a 4th-century church, which stands on Roman houses and a temple to the god Mithras. Go down to the lowest level and you can hear an ancient underground stream still running."},
+{id:"vincoli",name:"San Pietro in Vincoli",w:"San Pietro in Vincoli",lat:41.89380,lon:12.49300,r:45,pri:5,t:"Home of Michelangelo's Moses, with two small horns on his head. They come from a mistranslation: the Hebrew word for rays of light coming from his face was read in Latin as horns. The church also keeps the chains said to have bound Saint Peter."},
+{id:"circo",name:"Circus Maximus",w:"Circus Maximus",lat:41.88600,lon:12.48520,r:120,pri:4,t:"Rome's great chariot-racing track, far bigger than the Colosseum. At its height it may have held a hundred and fifty thousand spectators. Today it's a long grassy valley, used for concerts and as a running track."}];
+const ROUTES={main:[[41.89245,12.47120],[41.89185,12.47040],[41.89120,12.46990],[41.89040,12.46975],[41.88975,12.47010],[41.88955,12.47015],[41.88990,12.46890],[41.89080,12.46830],[41.89170,12.46790],[41.89235,12.46765]],
+centro:[[41.90575,12.48250],[41.90500,12.48280],[41.90440,12.48310],[41.90370,12.48345],[41.90315,12.48330],[41.90305,12.48290],[41.90300,12.48500],[41.90340,12.48700],[41.90385,12.48820],[41.90470,12.48870],[41.90660,12.48885]],
+colosseo:[[41.89320,12.48760],[41.89160,12.49020],[41.89110,12.49230],[41.89050,12.49400],[41.88990,12.49480],[41.88950,12.49330],[41.88950,12.49150],[41.88985,12.49040],[41.89040,12.48900],[41.89070,12.48830]],
+quiet:[[41.88995,12.47720],[41.88965,12.47650],[41.88900,12.47610],[41.88810,12.47605],[41.88790,12.47660],[41.88700,12.47695],[41.88600,12.47680],[41.88480,12.47620],[41.88380,12.47520],[41.88320,12.47450]]};
+let ROUTE=ROUTES.main;
+const RANGE=200,FOV=35;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rel=(a,b)=>{let dy=(b.lat-a.lat)*110540,dx=(b.lon-a.lon)*111320*Math.cos(a.lat*Math.PI/180);return{d:Math.hypot(dx,dy),brg:(Math.atan2(dx,dy)*180/Math.PI+360)%360}};
+const norm=x=>((x+540)%360)-180;
+const pt=p=>{if(!p.line)return p;const[A,B]=p.line,c=Math.cos(A[0]*Math.PI/180),ax=A[1]*c,ay=A[0],bx=B[1]*c,by=B[0],px=st.pos.lon*c,py=st.pos.lat;let t=((px-ax)*(bx-ax)+(py-ay)*(by-ay))/((bx-ax)**2+(by-ay)**2);t=Math.max(0,Math.min(1,t));return{lat:ay+(by-ay)*t,lon:(ax+(bx-ax)*t)/c}};
+const hdg0=()=>rel({lat:ROUTE[0][0],lon:ROUTE[0][1]},{lat:ROUTE[1][0],lon:ROUTE[1][1]}).brg;
+let st={pos:{lat:ROUTE[0][0],lon:ROUTE[0][1]},hdg:225,seg:0,f:0,walked:0,speed:1,run:false,mode:"sim",speaking:false,last:0,heard:new Set(),pre:new Set(),cur:null,places:P.slice()};
+let tts=null,muted=false;
+if(window.claude?.use)claude.use("tts").then(t=>{tts=t;if(t){try{t.onState(({state})=>{if(state==="speaking")spk("on","Narrator speaking");})}catch(e){}}else voiceLabel()}).catch(()=>voiceLabel());
+function voiceLabel(){return;try{const v=gbVoice();$("voiceSrc").textContent=window.speechSynthesis?"Voice: device voice"+(v?" ("+v.name+")":""):"Voice: none available in this browser"}catch(e){}}
+setTimeout(voiceLabel,1500);
+function dirWord(r,d){const a=Math.abs(r);if(d<15)return"Right here";if(a<FOV)return"Ahead of you";if(a<135)return r>0?"On your right":"On your left";return"Just behind you"}
+function gbVoice(){try{const v=speechSynthesis.getVoices().filter(x=>/en[-_]GB/i.test(x.lang));const score=x=>(/natural|neural|premium|enhanced|online/i.test(x.name)?10:0)+(/ryan|thomas|daniel|arthur|oliver|george|male/i.test(x.name)?3:0);return v.sort((a,b)=>score(b)-score(a))[0]||null}catch(e){return null}}
+function spk(state,msg){const el=$("spk");el.classList.toggle("on",state==="on");el.classList.toggle("err",state==="err");$("spkTxt").textContent=msg}
+function deviceSpeak(line,done,wait){
+ if(!window.speechSynthesis){spk("err","No voice available in this browser, showing text only");return wait()}
+ const gv=gbVoice(),u=new SpeechSynthesisUtterance(line);if(gv){u.voice=gv;u.lang=gv.lang}else u.lang="en-GB";u.rate=.92;
+ let started=false;u.onstart=()=>{started=true;spk("on","Narrator speaking (device voice)")};
+ u.onend=()=>{spk("","Narrator quiet");done()};u.onerror=e=>{spk("err","Voice couldn't play ("+(e.error||"error")+"). Tap here to try again");wait()};
+ if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel();u.volume=1;speechSynthesis.speak(u);
+ setTimeout(()=>{if(!started&&!speechSynthesis.speaking){spk("err","Voice was blocked. Tap here to play it");}},2500);
+}
+let lastLine="";
+function speak(line,done,wait){
+ lastLine=line;
+ if(tts){spk("on","Narrator starting…");tts.speak(line,{rate:.92,language:"en"}).then(()=>{spk("","Narrator quiet");done()},e=>{const c=e&&e.code||"error";$("voiceSrc").textContent="Voice: Claude voice failed ("+c+"), using device voice";deviceSpeak(line,done,wait)});return}
+ deviceSpeak(line,done,wait);
+}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+const vo=$("vo");let seqTok=0,pendingSeq=null;
+const SILENT="data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+try{if(navigator.audioSession)navigator.audioSession.type="playback"}catch(e){}
+function unlockAudio(){try{vo.muted=false;vo.src=SILENT;const pr=vo.play();if(pr)pr.catch(()=>{})}catch(e){}}
+function playSeq(files,line,done,wait){
+ const tok=++seqTok;let i=0;lastLine=line;pendingSeq={files,line,done,wait};
+ const next=()=>{if(tok!==seqTok)return;if(i>=files.length){spk("","Narrator quiet");pendingSeq=null;return done()}
+  vo.src="audio/"+files[i++]+".mp3";vo.onended=next;
+  vo.onerror=()=>{if(tok!==seqTok)return;seqTok++;speak(line,done,wait)};
+  const pr=vo.play();if(pr)pr.then(()=>spk("on","Narrator speaking"),e=>{if(tok!==seqTok)return;if(e&&e.name==="NotAllowedError"){spk("err","Tap here to play the narrator");}else{seqTok++;speak(line,done,wait)}})};
+ next();
+}
+function stopVoice(){seqTok++;try{vo.pause()}catch(e){};try{tts?.stop();speechSynthesis?.cancel()}catch(e){}}
+const DIRF={"Ahead of you":"dir_ahead","On your right":"dir_right","On your left":"dir_left","Just behind you":"dir_behind","Right here":"dir_here"};
+function say(dir,p,text){
+ st.speaking=true;st.cur=p.id;duck(true);$("now").classList.remove("idle");$("nowDir").textContent=dir+(p.dist?` · ${Math.round(p.dist)} m`:"");$("nowName").textContent=p.name;$("nowText").textContent=text;
+ const log=$("log");if(!st.logged){log.innerHTML="";st.logged=1}
+ const li=document.createElement("li");li.innerHTML=`<b>${esc(dir)}</b> ${esc(p.name)}`;log.appendChild(li);log.parentElement.scrollTop=1e6;
+ const line=(dir==="Right here"?`You're at ${p.name}. `:`${dir} is ${p.name}. `)+text;
+ const done=()=>{duck(false);st.speaking=false;st.cur=null;st.last=performance.now();draw()};
+ const wait=()=>setTimeout(done,Math.max(2500,line.split(" ").length*330/(st.mode==="sim"?st.speed:1)));
+ if(muted){spk("","Voice muted, showing text only");return wait()}
+ if(P.some(q=>q.id===p.id)){const files=dir==="Coming up"?[p.id+"_pre"]:[DIRF[dir]||"dir_ahead",p.id];return playSeq(files,line,done,wait)}
+ speak(line,done,wait);
+}
+function pick(){
+ const now=performance.now(),sp=(st.mode==="sim"?st.speed:1);
+ for(const p of st.places){if(!st.heard.has(p.id)&&!p.inAt){const d=rel(st.pos,pt(p)).d;if(d<p.r)p.inAt=now}}
+ if(st.speaking||now-st.last<1800/sp)return;
+ let best=null,bs=-1;
+ for(const p of st.places){const{d,brg}=rel(st.pos,pt(p)),r=norm(brg-st.hdg);p.dist=d;p.rel=r;
+  const missed=p.inAt&&now-p.inAt<60000/sp&&d<p.r*3;
+  if(!st.heard.has(p.id)&&((d<p.r&&(Math.abs(r)<135||d<15))||missed)){const s=p.pri*10-d/20;if(s>bs){bs=s;best={p,kind:"t"}}}
+  else if(p.pre&&!st.pre.has(p.id)&&!st.heard.has(p.id)&&d>=p.r&&d<p.pr&&Math.abs(r)<60){const s=p.pri*10-d/20-5;if(s>bs){bs=s;best={p,kind:"pre"}}}}
+ if(!best)return;
+ const p=best.p;
+ if(best.kind==="pre"){st.pre.add(p.id);say("Coming up",p,p.pre)}
+ else{st.heard.add(p.id);say(dirWord(p.rel,p.dist),p,p.t)}
+}
+const svg=$("radar");
+function draw(){
+ const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+ const cx=W/2,cy=H*0.66,R=Math.min(W*0.47,H*0.62),k=R/RANGE;
+ let s="";
+ const a1=(-90-FOV)*Math.PI/180,a2=(-90+FOV)*Math.PI/180,RR=R*1.15;
+ s+=`<path d="M${cx},${cy} L${cx+RR*Math.cos(a1)},${cy+RR*Math.sin(a1)} A${RR},${RR} 0 0 1 ${cx+RR*Math.cos(a2)},${cy+RR*Math.sin(a2)} Z" fill="#F4F4F1" fill-opacity=".07"/>`;
+ for(const m of[100,200])s+=`<circle cx="${cx}" cy="${cy}" r="${m*k}" fill="none" stroke="#2A2B2F"/><text x="${cx+m*k*.71+4}" y="${cy-m*k*.71-4}" fill="#6F6F6A" font-size="11">${m} m</text>`;
+ if(st.mode==="sim"){let pts=[[st.pos.lat,st.pos.lon],...ROUTE.slice(st.seg+1)].map(([la,lo])=>{const{d,brg}=rel(st.pos,{lat:la,lon:lo}),a=(norm(brg-st.hdg)-90)*Math.PI/180,dd=Math.min(d,RANGE*1.3)*k;return`${cx+dd*Math.cos(a)},${cy+dd*Math.sin(a)}`});s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="#F4F4F1" stroke-opacity=".55" stroke-width="3" stroke-dasharray="1 9" stroke-linecap="round" stroke-linejoin="round"/>`}
+ let nextId=null,nd=1e9;for(const p of st.places){if(st.heard.has(p.id)||st.cur===p.id)continue;const{d,brg}=rel(st.pos,pt(p));if(d<RANGE&&Math.abs(norm(brg-st.hdg))<60&&d<nd){nd=d;nextId=p.id}}
+ let lab="";
+ for(const p of st.places){const{d,brg}=rel(st.pos,pt(p));if(d>RANGE*1.1)continue;const a=(norm(brg-st.hdg)-90)*Math.PI/180,x=cx+d*k*Math.cos(a),y=cy+d*k*Math.sin(a);
+  const on=st.cur===p.id,heard=st.heard.has(p.id),nx=p.id===nextId;
+  if(on){s+=`<circle cx="${x}" cy="${y}" r="8" fill="#FF5A1F" opacity=".7"><animate attributeName="r" values="8;26" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".7;0" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="${x}" cy="${y}" r="8" fill="#FF5A1F" stroke="#15161A" stroke-width="2"/>`}
+  else if(nx)s+=`<circle cx="${x}" cy="${y}" r="7" fill="#15161A" stroke="#F4F4F1" stroke-width="2"/>`;
+  else s+=`<circle cx="${x}" cy="${y}" r="4" fill="${heard?"#45464B":"#8A8A85"}"/>`;
+  if(on){const nm=p.name,tw=nm.length*7+22,tx=Math.max(6,Math.min(W-tw-6,x-tw/2)),ty=(y<44||y>cy-60)?y+14:y-40;
+   lab+=`<rect x="${tx}" y="${ty}" width="${tw}" height="26" rx="13" fill="#FF5A1F"/><text x="${tx+tw/2}" y="${ty+17}" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">${esc(nm)}</text>`}
+  else if(nx){const nm="Next · "+p.name,tw=nm.length*6.4,tx=Math.max(6,Math.min(W-tw-6,x-tw/2));
+   lab+=`<text x="${tx}" y="${y-14}" fill="#C9C9C4" font-size="12" style="paint-order:stroke;stroke:#15161A;stroke-width:4px">${esc(nm)}</text>`}}
+ s+=lab;
+ s+=`<path d="M${cx},${cy-16} L${cx+13},${cy+14} L${cx},${cy+7} L${cx-13},${cy+14} Z" fill="#F4F4F1" stroke="#0F1012" stroke-width="3" stroke-linejoin="round"/>`;
+ svg.innerHTML=s;
+ $("hudStat").textContent=st.mode==="sim"?`${Math.round(st.walked)} m walked`:`Live location`;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+let lastT=0;
+function step(t){
+ if(!st.run||st.mode!=="sim")return;
+ const dt=Math.min(.25,(t-(lastT||t))/1000);lastT=t;
+ let move=1.4*st.speed*dt;
+ while(move>0&&st.seg<ROUTE.length-1){const a={lat:ROUTE[st.seg][0],lon:ROUTE[st.seg][1]},b={lat:ROUTE[st.seg+1][0],lon:ROUTE[st.seg+1][1]},{d,brg}=rel(a,b);
+  const left=d*(1-st.f);const tgt=brg;st.hdg=(st.hdg+norm(tgt-st.hdg)*Math.min(1,dt*3*st.speed)+360)%360;
+  if(move<left){st.f+=move/d;st.walked+=move;move=0}else{st.walked+=left;move-=left;st.seg++;st.f=0}}
+ const s=st.seg<ROUTE.length-1?st.seg:ROUTE.length-2,f=st.seg<ROUTE.length-1?st.f:1;
+ st.pos={lat:ROUTE[s][0]+(ROUTE[s+1][0]-ROUTE[s][0])*f,lon:ROUTE[s][1]+(ROUTE[s+1][1]-ROUTE[s][1])*f};
+ const near=st.places.filter(p=>rel(st.pos,pt(p)).d<60).sort((a,b)=>rel(st.pos,pt(a)).d-rel(st.pos,pt(b)).d)[0];$("hudPlace").textContent=near?near.name:"Walking";
+ pick();draw();
+ if(st.seg>=ROUTE.length-1&&!st.speaking){st.run=false;$("go").textContent="Walk again";setTimeout(musicStop,4000);pick();return}
+ requestAnimationFrame(step);
+}
+function reset(){st.places.forEach(p=>p.inAt=0);ROUTE=ROUTES[$("walk").value];st.seg=0;st.f=0;st.walked=0;st.hdg=hdg0();st.heard=new Set();st.pre=new Set();st.pos={lat:ROUTE[0][0],lon:ROUTE[0][1]};st.logged=0;$("log").innerHTML="";}
+$("walk").onchange=()=>{st.run=false;musicStop();reset();$("go").textContent="Start walk";$("hudPlace").textContent="Rome";draw()};
+$("go").onclick=()=>{
+ unlockAudio();
+ if(st.mode!=="sim")stopLive();
+ if(window.speechSynthesis&&!tts&&!muted){try{const z=new SpeechSynthesisUtterance(" ");z.volume=0;speechSynthesis.speak(z)}catch(e){}}
+ musicStart();
+ if(st.run){st.run=false;$("go").textContent="Resume walk";musicStop();return}
+ if(st.seg>=ROUTE.length-1||st.walked===0)reset();
+ st.run=true;lastT=0;$("go").textContent="Pause";requestAnimationFrame(step);
+};
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{st.speed=+b.dataset.s;document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("mute").onclick=()=>{muted=!muted;$("mute").setAttribute("aria-pressed",muted);$("mute").textContent=muted?"Voice muted":"Mute voice";if(muted)stopVoice();};
+
+// ---- music: an original stornello-style tune, synthesised live (plucked strings via Karplus-Strong) ----
+let AC=null,mGain=null,mOn=true,mTimer=null,nextT=0,bar=0,eighth=0;
+const PROG=["Am","Am","Dm","Am","E7","E7","Am","Am","C","G7","C","Am","Dm","Am","E7","Am"];
+const CH={Am:[57,60,64],Dm:[50,57,62,65].slice(1),E7:[52,56,59,62],C:[48,52,55,60].slice(1),G7:[55,59,62,65]};
+const ROOT={Am:45,Dm:50,E7:40,C:48,G7:43};
+const cache={};let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+function pluckBuf(m){if(cache[m])return cache[m];const sr=AC.sampleRate,f=440*2**((m-69)/12),N=Math.round(sr/f),L=Math.floor(sr*1.6),buf=AC.createBuffer(1,L,sr),y=buf.getChannelData(0);
+ for(let i=0;i<N;i++)y[i]=Math.random()*2-1;const damp=m<52?.994:.997;for(let i=N;i<L;i++)y[i]=damp*.5*(y[i-N]+y[i-N-1]);return cache[m]=buf}
+function pluck(m,t,v,rate=1){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=pluckBuf(m);s.playbackRate.value=rate;g.gain.value=v;s.connect(g).connect(mGain);s.start(t);s.stop(t+1.6)}
+let mel=69;
+function schedule(){const e=60/104/2;
+ while(nextT<AC.currentTime+.4){const c=PROG[bar%16],tones=CH[c],pat=[ROOT[c],tones[0]+12,tones[1]+12,tones[2]+12,tones[1]+12,tones[0]+12];
+  pluck(pat[eighth],nextT,eighth?0.13:0.28);
+  if(eighth%2===0){const pool=tones.flatMap(n=>[n+12,n+24]).filter(n=>n>=64&&n<=81);const end=bar%8===7;
+   if(end&&eighth===0){mel=tones[0]+24;for(let k=0;k<20;k++)pluck(mel,nextT+k*.075,.11*(1-k/24),1),pluck(mel,nextT+k*.075+.012,.07*(1-k/24),1.002)}
+   else if(!end){if(rnd()<.8){const near=pool.sort((a,b)=>Math.abs(a-mel)-Math.abs(b-mel));mel=near[Math.floor(rnd()*Math.min(3,near.length))];pluck(mel,nextT,.2);pluck(mel,nextT+.012,.12,1.002)}}}
+  nextT+=e;eighth++;if(eighth===6){eighth=0;bar++}}}
+function musicStart(){if(!mOn)return;try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();mGain=AC.createGain();mGain.gain.value=.5;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=3200;mGain.disconnect();mGain.connect(lp).connect(AC.destination)}
+ AC.resume();$("mus").classList.add("on");$("musTxt").textContent="Music playing";if(!mTimer){nextT=AC.currentTime+.1;mTimer=setInterval(schedule,100)}duck(st.speaking)}catch(e){}}
+function musicStop(){clearInterval(mTimer);mTimer=null;$("mus").classList.remove("on");$("musTxt").textContent=mOn?"Music paused":"Music off"}
+function duck(on){if(mGain&&AC)mGain.gain.setTargetAtTime(on?.14:.5,AC.currentTime,.25)}
+$("music").onclick=()=>{mOn=!mOn;$("music").setAttribute("aria-pressed",mOn);$("music").textContent=mOn?"Music on":"Music off";if(mOn&&(st.run||st.mode==="live"))musicStart();else musicStop()};
+const SAMPLE="And here, rising ahead of you, is the Colosseum. For nearly two thousand years it has watched this city go about its business. When it opened, in the year 80, the emperor Titus celebrated with a hundred days of games. Fifty thousand Romans would have filled these arches, shaded from the sun by great canvas awnings, worked by sailors from the imperial fleet. What you are hearing now is the sound of an empire at play. And yet, look closely at the stone, and you'll see the holes where its iron clamps were prised out, centuries later, by Romans who used it as a quarry.";
+$("sample").onclick=()=>{mOn=true;$("music").setAttribute("aria-pressed",true);$("music").textContent="Music on";musicStart();
+ $("now").classList.remove("idle");$("nowDir").textContent="Sample narration";$("nowName").textContent="The Colosseum";$("nowText").textContent=SAMPLE;
+ duck(true);const end=()=>{duck(false);if(!st.run&&st.mode!=="live")setTimeout(musicStop,3000)};
+ playSeq(["sample"],SAMPLE,end,()=>setTimeout(end,20000))};
+$("test").onclick=()=>{
+ try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();mGain=AC.createGain();mGain.gain.value=.5;const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=3200;mGain.connect(lp).connect(AC.destination)}AC.resume();
+  const t=AC.currentTime+.05;[69,73,76,81].forEach((m,i)=>pluck(m,t+i*.18,.35));}catch(e){}
+ $("now").classList.remove("idle");$("nowDir").textContent="Sound check";$("nowName").textContent="Can you hear this?";
+ $("nowText").textContent="You should hear four plucked notes, then a voice saying a short sentence. If the bars above move but you hear nothing, check your volume, silent switch or headphones.";
+ playSeq(["check"],"Sound check. If you can hear me, Wander's narration is working.",()=>{},()=>{});
+};
+$("spk").onclick=()=>{if(!$("spk").classList.contains("err")||!lastLine)return;
+ if(pendingSeq){const q=pendingSeq;return playSeq(q.files,q.line,q.done,q.wait)}
+ if(window.speechSynthesis){const gv=gbVoice(),u=new SpeechSynthesisUtterance(lastLine);if(gv){u.voice=gv;u.lang=gv.lang}else u.lang="en-GB";u.rate=.92;u.volume=1;
+  u.onstart=()=>spk("on","Narrator speaking (device voice)");u.onend=()=>spk("","Narrator quiet");u.onerror=e=>spk("err","Voice couldn't play ("+(e.error||"error")+") in this app. Try the page in Safari");
+  if(speechSynthesis.speaking)speechSynthesis.cancel();speechSynthesis.speak(u);}
+ else if(tts){tts.speak(lastLine,{rate:.92}).then(()=>spk("","Narrator quiet"),e=>spk("err","Voice unavailable ("+(e&&e.code||"error")+")"))}};
+// ---- live mode ----
+let watch=null,lastFetch=null,gpsHdgAt=0;
+function stopLive(){if(watch!=null)navigator.geolocation.clearWatch(watch);watch=null;st.mode="sim";$("live").setAttribute("aria-pressed",false)}
+async function loadWiki(pos){
+ lastFetch=pos;
+ try{const u=`https://en.wikipedia.org/w/api.php?action=query&generator=geosearch&ggscoord=${pos.lat}|${pos.lon}&ggsradius=900&ggslimit=50&prop=extracts|coordinates&exintro=1&explaintext=1&exsentences=2&exlimit=20&format=json&origin=*`;
+  const j=await (await fetch(u)).json(),pages=Object.values(j.query?.pages||{});
+  for(const g of pages){const cur=st.places.find(p=>p.w===g.title);if(cur&&g.coordinates){cur.lat=g.coordinates[0].lat;cur.lon=g.coordinates[0].lon;continue}if(!g.coordinates||!g.extract||st.places.some(p=>p.name===g.title||p.id==="w"+g.pageid))continue;
+   st.places.push({id:"w"+g.pageid,name:g.title,lat:g.coordinates[0].lat,lon:g.coordinates[0].lon,r:40,pri:1+Math.max(0,3-g.index/10),t:g.extract.replace(/\s*\([^)]*\)/g,"").slice(0,400)})}
+  $("note").textContent=`Live: ${st.places.length} places nearby loaded.`}
+ catch(e){$("note").textContent="Couldn't reach Wikipedia from here, using built-in Rome places only."}
+}
+$("live").onclick=async()=>{
+ unlockAudio();
+ musicStart();
+ if(window.speechSynthesis&&!tts&&!muted){try{const z=new SpeechSynthesisUtterance(" ");z.volume=0;speechSynthesis.speak(z)}catch(e){}}
+ try{navigator.wakeLock?.request("screen").catch(()=>{})}catch(e){}
+ if(st.mode==="live"){stopLive();$("note").textContent="Live GPS off.";return}
+ st.run=false;$("go").textContent="Start walk";
+ if(!navigator.geolocation){$("note").textContent="This browser has no location access.";return}
+ try{if(typeof DeviceOrientationEvent!=="undefined"&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+ addEventListener("deviceorientation",e=>{if(st.mode!=="live"||performance.now()-gpsHdgAt<4000)return;const h=e.webkitCompassHeading??(e.absolute&&e.alpha!=null?360-e.alpha:null);if(h!=null){st.hdg=h;draw()}},true);
+ $("note").textContent="Asking for your location…";
+ watch=navigator.geolocation.watchPosition(g=>{
+  if(st.mode!=="live"){st.mode="live";reset();$("live").setAttribute("aria-pressed",true)}
+  st.pos={lat:g.coords.latitude,lon:g.coords.longitude};
+  if(g.coords.heading!=null&&!isNaN(g.coords.heading)&&(g.coords.speed||0)>0.7){st.hdg=g.coords.heading;gpsHdgAt=performance.now()}
+  if(!lastFetch||rel(lastFetch,st.pos).d>300)loadWiki(st.pos);
+  pick();draw();
+ },err=>{watch=null;$("note").textContent="Location isn't available inside this preview. Open the page on its own in your phone's browser to walk with live GPS."},{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
+};
+draw();
+}
+</script>
